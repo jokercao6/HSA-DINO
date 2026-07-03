@@ -3,4 +3,4 @@ This repository will contain the code for the paper "Parameter-Efficient Semanti
 
 The code is expected to be released later in 2026. Stay tuned for updates!
 
-For any inquiries, feel free to contact me at: weihao.bjtu.edu.cn or jokercao6@gmail.com
+For any inquiries, feel free to contact me at: weihao@bjtu.edu.cn or jokercao6@gmail.com
