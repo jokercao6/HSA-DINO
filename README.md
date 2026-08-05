@@ -12,7 +12,7 @@ Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognitio
 
 ## Introduction
 
-This repository contains the implementation of **Parameter-Efficient Semantic Augmentation for Enhancing Open-Vocabulary Object Detection**. The model is implemented on the OV-DINO codebase and initialized from OV-DINO pretrained weights.
+This repository provides the implementation of **Parameter-Efficient Semantic Augmentation for Enhancing Open-Vocabulary Object Detection**. We introduce **HSA-DINO**, a parameter-efficient semantic augmentation framework that improves adaptation to downstream domains while preserving open-vocabulary generalization. HSA-DINO incorporates a **Multi-Scale Prompt Bank (MSPB)** to enrich textual representations with hierarchical local visual semantics and a **Semantic-Aware Router (SAR)** to dynamically select appropriate semantic augmentation strategies during inference. The implementation is built upon the OV-DINO codebase and initialized with pretrained OV-DINO weights.
 
 <p align="center">
   <img src="./doc/hsa_dino_overview.png" alt="HSA-DINO overview" width="100%">
