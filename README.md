@@ -88,7 +88,17 @@ Our model is initialized from the OV-DINO checkpoint pretrained on Objects365, G
 - [OV-DINO initialization checkpoint](https://huggingface.co/hao9610/OV-DINO/resolve/main/ovdino_swint_og-coco50.6_lvismv39.4_lvis32.2.pth)
 - [HSA-DINO evaluation checkpoint](https://pan.baidu.com/s/1jhQ9Ult8pAjtPd4FtglcxA?pwd=da8d) (access code: `da8d`)
 
-## 4. Evaluation
+## 4. Training
+
+Run the following scripts from the `ovdino` directory:
+
+```bash
+cd "$root_dir/ovdino"
+
+bash scripts/splora_finetune.sh
+```
+
+## 5. Evaluation
 
 Run the following scripts from the `ovdino` directory:
 
