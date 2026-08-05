@@ -15,7 +15,7 @@ Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognitio
 This repository contains the implementation of **Parameter-Efficient Semantic Augmentation for Enhancing Open-Vocabulary Object Detection**. The model is implemented on the OV-DINO codebase and initialized from OV-DINO pretrained weights.
 
 <p align="center">
-  <img src="./pic/hsa_dino_overview.png" alt="HSA-DINO overview" width="100%">
+  <img src="./doc/hsa_dino_overview.png" alt="HSA-DINO overview" width="100%">
 </p>
 
 ## 1. Installation
