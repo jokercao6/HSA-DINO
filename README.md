@@ -36,8 +36,9 @@ echo -e "CUDA version:\n$(nvcc -V)"
 conda create -n hsadino python=3.9 -y
 conda activate hsadino
 
-# 4. Install PyTorch with CUDA 11.6.
-pip install torch==1.13.1+cu117 torchvision==0.14.1+cu117 torchaudio==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu117
+# 4. Install PyTorch with CUDA 11.7.
+conda install pytorch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 pytorch-cuda=11.7 -c pytorch -c nvidia
+
 
 # 5. Optional: install GCC 9 for compatibility.
 conda install gcc=9 gxx=9 -c conda-forge -y
@@ -51,17 +52,8 @@ pip install -e ./
 python -m pip install --force-reinstall --no-cache-dir numpy==1.24.4
 python -m pip install scikit-learn
 
-替换ovdino/detectron2-717ab9/detectron2/modeling/backbone/swin.py
-use ours 
-替换/swin.py
-
-/data/weihao/HSA-DINO-main/ovdino/detrex/config/configs/common/coco_schedule.py
-替换/coco_schedule.py
-
 # option
 export PYTHONWARNINGS="ignore:pkg_resources is deprecated as an API:UserWarning"
-
-
 ```
 
 ## 2. Data Preparation
@@ -125,7 +117,6 @@ Run the following scripts from the `ovdino` directory:
 cd "$root_dir/ovdino"
 
 bash scripts/eval_sp_lora_domain_router.sh
-bash scripts/eval_sp_lora_coco_router.sh
 ```
 
 ## Acknowledgements
