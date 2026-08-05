@@ -14,15 +14,6 @@ Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognitio
 
 This repository contains the implementation of **Parameter-Efficient Semantic Augmentation for Enhancing Open-Vocabulary Object Detection**. The model is implemented on the OV-DINO codebase and initialized from OV-DINO pretrained weights.
 
-The code uses several abbreviated module names that differ slightly from the terminology in the paper. The following table provides their correspondence. All paths are relative to the repository root.
-
-| Paper module | Code identifier | Implementation |
-| --- | --- | --- |
-| Multi-Scale Prompt Bank (MSPB) | `SP` (Scale Prompt) | `ovdino/projects/ovdino/modeling/ovdino_spbank.py` |
-| Semantic-Aware Router (SAR) | `asar` (Adaptive Semantic-Aware Router) | `ovdino/asar.py` |
-
-## Overview
-
 <p align="center">
   <img src="./pic/hsa_dino_overview.png" alt="HSA-DINO overview" width="100%">
 </p>
