@@ -21,6 +21,8 @@ from typing import Optional, Tuple, List, Union
 import warnings
 from transformers.modeling_outputs import ModelOutput
 
+# Previously explored enhancement methods for different feature scales,
+# which may serve as useful references.
 class SE(nn.Module):
     def __init__(self, c_in, reduction=4):
         super(SE, self).__init__()
@@ -29,32 +31,43 @@ class SE(nn.Module):
             nn.Linear(c_in, c_in // reduction),
             nn.ReLU(inplace=True),
             nn.Linear(c_in // reduction, c_in),
-            nn.Sigmoid()
+            nn.Sigmoid(),
         )
 
     def forward(self, x):
-        scale = self.fc(x)  # shape: (B, C)
-        return x * scale     # 通道加权
+        scale = self.fc(x)  # Shape: (B, C)
+        return x * scale  # Apply channel-wise weighting
 
 
 class SAM(nn.Module):
     def __init__(self, bias=False):
         super(SAM, self).__init__()
         self.bias = bias
-        self.conv = nn.Conv2d(in_channels=2, out_channels=1, kernel_size=7, stride=1, padding=3, dilation=1, bias=self.bias)
+        self.conv = nn.Conv2d(
+            in_channels=2,
+            out_channels=1,
+            kernel_size=7,
+            stride=1,
+            padding=3,
+            dilation=1,
+            bias=self.bias,
+        )
 
     def forward(self, x):
-        max = torch.max(x,1)[0].unsqueeze(1)
-        avg = torch.mean(x,1).unsqueeze(1)
-        concat = torch.cat((max,avg), dim=1)
-        output = self.conv(concat) # [batch, 1, h, w]
+        max = torch.max(x, 1)[0].unsqueeze(1)
+        avg = torch.mean(x, 1).unsqueeze(1)
+        concat = torch.cat((max, avg), dim=1)
+        output = self.conv(concat)  # Shape: (B, 1, H, W)
 
-        # attention = output.view(x.size(0), -1) # batch, h*w
-        # attention = torch.softmax(attention, dim=1)  # 对每个 sample 的空间位置做 softmax
-        # attention = attention.view(x.size(0), 1, x.size(2), x.size(3))  # reshape 回来
-        # output = attention * x 
-        output = torch.sigmoid(output) * x 
-        return output 
+        # attention = output.view(x.size(0), -1)  # Shape: (B, H * W)
+        # Apply softmax over the spatial positions of each sample.
+        # attention = torch.softmax(attention, dim=1)
+        # Reshape the attention weights back to the original spatial dimensions.
+        # attention = attention.view(x.size(0), 1, x.size(2), x.size(3))
+        # output = attention * x
+
+        output = torch.sigmoid(output) * x
+        return output
 
 @dataclass
 class BaseModelOutputWithPoolingAndCrossAttentions(ModelOutput):
@@ -543,7 +556,7 @@ class OVDINOspbank(nn.Module):
         app_mode: bool = False,
         num_prompt: int = 16, # 总的prompt数量
         text_num_prompt: int = 3, # 每个类别的prompt数量 
-        prompt_mode = "spbank", # unified / specified / attriBank
+        prompt_mode = "spbank", 
         category_names = [],
         eval_only = False,
         router_mode = "ddas",
@@ -742,8 +755,8 @@ class OVDINOspbank(nn.Module):
             query_key = []
             
             for i, feat in enumerate(multi_level_feats):
-                # feat = self.sams[i](feat) # 不同尺度用不同SAM
-                pooled_feature = feat.mean(dim=[2, 3])  # (batch_size, dim) 对每个尺度的特征进行池化
+                # feat = self.sams[i](feat) 
+                pooled_feature = feat.mean(dim=[2, 3])  # (batch_size, dim)
                 # pooled_feature = feat.amax(dim=[2, 3])  # [B, C]
                 # pooled_feature = self.se_blocks[i](pooled_feature)
 
@@ -753,13 +766,13 @@ class OVDINOspbank(nn.Module):
             
             query_key = torch.stack(query_key, dim=1)  # (batch_size, num_scales, dim)
             # with torch.no_grad():
-            image_features = query_key / query_key.norm(dim=-1, keepdim=True)  # 归一化
+            image_features = query_key / query_key.norm(dim=-1, keepdim=True)  
             # image_features = image_features[:, :3, :]
 
-            probability = query_key @ self.text_key.t()  # 计算相似度 [16,3,12]
+            probability = query_key @ self.text_key.t()  # [16,3,12]
 
             _, indices = probability.topk(k=1, dim=2, largest=True)
-            indices = indices[:, :3, :]  # (batch_size, 3) 只取前3个尺度的 top1 索引
+            indices = indices[:, :3, :]  # (batch_size, 3) 
             indices = indices.squeeze(dim=2)
             # import pdb; pdb.set_trace()
             key_choose = self.text_key[indices]
@@ -833,13 +846,13 @@ class OVDINOspbank(nn.Module):
             )
         query_embeds = (input_query_label, input_query_bbox)
 
-        # feed into transformer
+        # Feed the features into the Transformer.
         (
-            inter_states,# 中间特征（每层）
-            init_reference,# 初始参考点
-            inter_references,# 中间的参考点（每层）
-            enc_state,# 未激活的目标特征
-            enc_reference,  # [0..1] # 归一化的proposal坐标
+            inter_states,      # Intermediate hidden states from each decoder layer
+            init_reference,    # Initial reference points
+            inter_references,  # Intermediate reference points from each decoder layer
+            enc_state,         # Unactivated encoder output features
+            enc_reference,     # Normalized proposal coordinates in the range [0, 1]
         ) = self.transformer(
             multi_level_feats,
             multi_level_masks,
@@ -848,13 +861,15 @@ class OVDINOspbank(nn.Module):
             attn_masks=[attn_mask, None, None],
             class_embed=text_embed,
         )
-        # hack implementation for distributed training 防止分布式训练中梯度同步的问题
+
+        # Workaround to ensure that the label encoder participates in the
+        # computation graph during distributed training.
         inter_states[0] += self.label_enc.weight[0, 0] * 0.0
 
         # Calculate output coordinates and classes.
         outputs_classes = []
         outputs_coords = []
-        # 根据每一层的特征和参考点生成输出类别和坐标
+
         for lvl in range(inter_states.shape[0]):
             if lvl == 0:
                 reference = init_reference
@@ -911,11 +926,9 @@ class OVDINOspbank(nn.Module):
             # compute loss
             loss_dict = self.criterion(output, targets, dn_meta)
 
-            # 将新损失加入到损失字典
             loss_dict["loss_m"] = self.loss_orth_rate * loss_orth
             loss_dict["loss_k"] = self.loss_match_rate * self.loss_k
             
-            # 应用权重调整
             weight_dict = self.criterion.weight_dict
             for k in loss_dict.keys():
                 if k in weight_dict:
@@ -985,75 +998,110 @@ class OVDINOspbank(nn.Module):
         label_enc,
     ):
         """
-        A major difference of DINO from DN-DETR is that the author process pattern embedding pattern embedding
-            in its detector
-        forward function and use learnable tgt embedding, so we change this function a little bit.
-        :param dn_args: targets, dn_number, label_noise_ratio, box_noise_scale
-        :param training: if it is training or inference
-        :param num_queries: number of queires
-        :param num_classes: number of classes
-        :param hidden_dim: transformer hidden dim
-        :param label_enc: encode labels in dn
-        :return:
+        Prepare contrastive denoising (CDN) queries.
+
+        A major difference between DINO and DN-DETR is that DINO processes
+        pattern embeddings in the detector's forward function and uses learnable
+        target embeddings. Therefore, this function is adapted accordingly.
+
+        Args:
+            targets: Ground-truth labels and bounding boxes for each sample.
+            dn_number: Number of denoising groups.
+            label_noise_ratio: Ratio of labels to be randomly replaced.
+            box_noise_scale: Scale of the noise added to bounding boxes.
+            num_queries: Number of object queries.
+            num_classes: Number of object categories.
+            hidden_dim: Hidden dimension of the Transformer.
+            label_enc: Label embedding module used for denoising queries.
+
+        Returns:
+            Prepared label queries, box queries, attention masks, and metadata.
         """
         # print("targets", targets)
         if dn_number <= 0:
             return None, None, None, None
-            # positive and negative dn queries
-        # 初始化正负样本数量
+
+        # Each denoising group contains both positive and negative queries.
         dn_number = dn_number * 2
-        known = [(torch.ones_like(t["labels"])).cuda() for t in targets] # 每个目标的正样本掩码
-        # know: [tensor([1], device='cuda:1'), tensor([1, 1, 1], device='cuda:1'), tensor([1, 1, 1, 1, 1, 1, 1, 1], device='
-        # cuda:1'), tensor([1, 1, 1, 1, 1, 1, 1, 1, 1, 1], device='cuda:1'), tensor([1, 1, 1, 1, 1], device='cuda:1'), tenso
-        # r([1], device='cuda:1'), tensor([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], device='cuda:1'), tensor([1, 1], device='cuda:1
-        # ')] 
-        batch_size = len(known) # 有多少样本
-        known_num = [sum(k) for k in known] # 每个样本包含的目标标注数量
+
+        # Create an all-one target mask for each sample.
+        known = [torch.ones_like(t["labels"]).cuda() for t in targets]
+
+        # Number of samples in the current batch.
+        batch_size = len(known)
+
+        # Number of annotated objects in each sample.
+        known_num = [sum(k) for k in known]
         # print("known_num:", known_num)
+
         if int(max(known_num)) == 0:
             return None, None, None, None
 
-        # 动态噪声样本数量调整
-        dn_number = dn_number // (int(max(known_num) * 2))
-        #（确保dn_number与known_num相匹配)
+        # Dynamically adjust the number of denoising groups according to the
+        # maximum number of objects in the current batch.
+        dn_number = dn_number // int(max(known_num) * 2)
+
+        # Ensure that at least one denoising group is generated.
         if dn_number == 0:
             dn_number = 1
-        
-        # 生成正样本和负样本的索引和标签
+
+        # Construct indices and labels for positive and negative queries.
         unmask_bbox = unmask_label = torch.cat(known)
         labels = torch.cat([t["labels"] for t in targets])
         boxes = torch.cat([t["boxes"] for t in targets])
         batch_idx = torch.cat(
-            [torch.full_like(t["labels"].long(), i) for i, t in enumerate(targets)]
-        ) # batch_idx 表示每个标签所属的样本索引
+            [
+                torch.full_like(t["labels"].long(), i)
+                for i, t in enumerate(targets)
+            ]
+        )  # Index of the sample to which each target belongs
 
-        # 标签和边界框的扩展
-        # 将 labels 和 boxes 按照 dn_number 的数量进行重复，生成多组正样本。
-        known_indice = torch.nonzero(unmask_label + unmask_bbox) # 找到所有非零的索引（正样本）[81, 1]
-        known_indice = known_indice.view(-1) # 展平成一维 [81]
-        # 维度相等
-        known_indice = known_indice.repeat(2 * dn_number, 1).view(-1) # [486]
+        # Repeat labels and boxes to construct multiple denoising groups.
+        known_indice = torch.nonzero(
+            unmask_label + unmask_bbox
+        )  # Indices of all valid targets
+        known_indice = known_indice.view(-1)  # Flatten into a 1D tensor
+        known_indice = known_indice.repeat(2 * dn_number, 1).view(-1)
+
         known_labels = labels.repeat(2 * dn_number, 1).view(-1)
         known_bid = batch_idx.repeat(2 * dn_number, 1).view(-1)
         known_bboxs = boxes.repeat(2 * dn_number, 1)
-        known_labels_expaned = known_labels.clone() # 复制已扩展的标签和边界框
+
+        # Clone the expanded labels and boxes before adding noise.
+        known_labels_expaned = known_labels.clone()
         known_bbox_expand = known_bboxs.clone()
 
-        # 添加标签噪声
-        # 随机选择一部分正样本，将其标签替换为错误的类别标签。
+        # Add label noise by randomly replacing a subset of labels with
+        # incorrect category labels.
         if label_noise_ratio > 0:
-            p = torch.rand_like(known_labels_expaned.float()) # 0-1生成随机数
-            chosen_indice = torch.nonzero(p < (label_noise_ratio * 0.5)).view(
-                -1
-            )  # half of bbox prob
+            # Generate random values uniformly distributed between 0 and 1.
+            p = torch.rand_like(known_labels_expaned.float())
+
+            chosen_indice = torch.nonzero(
+                p < (label_noise_ratio * 0.5)
+            ).view(-1)  # Apply noise to half of the specified proportion
+
+            # Randomly generate replacement category labels.
             new_label = torch.randint_like(
-                chosen_indice, 0, num_classes
-            )  # randomly put a new one here
-            known_labels_expaned.scatter_(0, chosen_indice, new_label) # 原地操作直接修改，将newlabel替换到chosen_indice
-        
-        single_padding = int(max(known_num)) # 当前batchsize各个样本间最大目标数量
-        pad_size = int(single_padding * 2 * dn_number) # 动态噪声生成所需的总样本大小
-        
+                chosen_indice,
+                0,
+                num_classes,
+            )
+
+            # Replace the selected labels in place.
+            known_labels_expaned.scatter_(
+                0,
+                chosen_indice,
+                new_label,
+            )
+
+        # Maximum number of annotated objects among samples in the batch.
+        single_padding = int(max(known_num))
+
+        # Total number of slots required for the denoising queries.
+        pad_size = int(single_padding * 2 * dn_number)
+
+        # Construct the indices of positive and negative denoising queries.
         positive_idx = (
             torch.tensor(range(len(boxes)))
             .long()
@@ -1062,48 +1110,80 @@ class OVDINOspbank(nn.Module):
             .repeat(dn_number, 1)
         )
         positive_idx += (
-            (torch.tensor(range(dn_number)) * len(boxes) * 2).long().cuda().unsqueeze(1)
+            (torch.tensor(range(dn_number)) * len(boxes) * 2)
+            .long()
+            .cuda()
+            .unsqueeze(1)
         )
         positive_idx = positive_idx.flatten()
         negative_idx = positive_idx + len(boxes)
 
-        # 添加边界框噪声
-        # 添加随机扰动，生成噪声边界框。
+        # Add random noise to the bounding boxes.
         if box_noise_scale > 0:
             known_bbox_ = torch.zeros_like(known_bboxs)
-            known_bbox_[:, :2] = known_bboxs[:, :2] - known_bboxs[:, 2:] / 2
-            known_bbox_[:, 2:] = known_bboxs[:, :2] + known_bboxs[:, 2:] / 2
 
+            # Convert boxes from center-size format to corner format.
+            known_bbox_[:, :2] = (
+                known_bboxs[:, :2] - known_bboxs[:, 2:] / 2
+            )
+            known_bbox_[:, 2:] = (
+                known_bboxs[:, :2] + known_bboxs[:, 2:] / 2
+            )
+
+            # Compute the maximum perturbation range for each coordinate.
             diff = torch.zeros_like(known_bboxs)
             diff[:, :2] = known_bboxs[:, 2:] / 2
             diff[:, 2:] = known_bboxs[:, 2:] / 2
 
+            # Randomly determine the perturbation direction.
             rand_sign = (
-                torch.randint_like(known_bboxs, low=0, high=2, dtype=torch.float32)
+                torch.randint_like(
+                    known_bboxs,
+                    low=0,
+                    high=2,
+                    dtype=torch.float32,
+                )
                 * 2.0
                 - 1.0
             )
+
+            # Generate stronger perturbations for negative queries.
             rand_part = torch.rand_like(known_bboxs)
             rand_part[negative_idx] += 1.0
             rand_part *= rand_sign
+
             known_bbox_ = (
-                known_bbox_ + torch.mul(rand_part, diff).cuda() * box_noise_scale
+                known_bbox_
+                + torch.mul(rand_part, diff).cuda() * box_noise_scale
             )
             known_bbox_ = known_bbox_.clamp(min=0.0, max=1.0)
-            known_bbox_expand[:, :2] = (known_bbox_[:, :2] + known_bbox_[:, 2:]) / 2
-            known_bbox_expand[:, 2:] = known_bbox_[:, 2:] - known_bbox_[:, :2]
 
-        m = known_labels_expaned.long().to("cuda") # [1608] （0-79）
+            # Convert the perturbed boxes back to center-size format.
+            known_bbox_expand[:, :2] = (
+                known_bbox_[:, :2] + known_bbox_[:, 2:]
+            ) / 2
+            known_bbox_expand[:, 2:] = (
+                known_bbox_[:, 2:] - known_bbox_[:, :2]
+            )
+
+        # Convert the expanded labels to integer category indices.
+        m = known_labels_expaned.long().to("cuda")
         # print(m)
-        input_label_embed = label_enc(m) # label_enc 将扩展的标签转为嵌入向量 [1608, 256]
-        input_bbox_embed = inverse_sigmoid(known_bbox_expand) # 逆 Sigmoid 变换
 
-        padding_label = torch.zeros(pad_size, hidden_dim).cuda() # 初始化都是0
+        # Encode the expanded labels as embedding vectors.
+        input_label_embed = label_enc(m)
+
+        # Apply the inverse-sigmoid transformation to the bounding boxes.
+        input_bbox_embed = inverse_sigmoid(known_bbox_expand)
+
+        # Initialize zero-padded label and box queries.
+        padding_label = torch.zeros(pad_size, hidden_dim).cuda()
         padding_bbox = torch.zeros(pad_size, 4).cuda()
-        input_query_label = padding_label.repeat(batch_size, 1, 1) # 复制到每个批次当中
+
+        # Repeat the padded queries across all samples in the batch.
+        input_query_label = padding_label.repeat(batch_size, 1, 1)
         input_query_bbox = padding_bbox.repeat(batch_size, 1, 1)
 
-        # 生成已知的索引的映射
         map_known_indice = torch.tensor([]).to("cuda")
         if len(known_num):
             map_known_indice = torch.cat(
@@ -1117,7 +1197,6 @@ class OVDINOspbank(nn.Module):
             input_query_label[(known_bid.long(), map_known_indice)] = input_label_embed
             input_query_bbox[(known_bid.long(), map_known_indice)] = input_bbox_embed
 
-        # 生成注意力掩码，控制正负样本之间的注意力机制
         tgt_size = pad_size + num_queries
         attn_mask = torch.ones(tgt_size, tgt_size).to("cuda") < 0
         # match query cannot see the reconstruct
@@ -1290,62 +1369,78 @@ def detector_postprocess(
     to produce outputs according to the desired output resolution.
 
     Args:
-        results (Instances): the raw outputs from the detector.
-            `results.image_size` contains the input image resolution the detector sees.
-            This object might be modified in-place.
-        output_height, output_width: the desired output resolution.
+        results (Instances): The raw outputs from the detector.
+            `results.image_size` contains the input image resolution seen by
+            the detector. This object might be modified in place.
+        output_height (int): The desired output height.
+        output_width (int): The desired output width.
+        iou_threshold (float): The IoU threshold used to remove boxes that
+            nearly cover the entire image.
+
     Returns:
-        Instances: the resized output from the model, based on the output resolution
+        Instances: The resized and filtered model outputs.
     """
     if isinstance(output_width, torch.Tensor):
-        # 当进行 JIT 跟踪时，output_width 和 output_height 可能（但不一定）是张量。
-        # 将整型张量转换为浮点型临时变量，以确保在计算 scale_x 和 scale_y 时执行的是精确的除法。
+        # During JIT tracing, output_width and output_height may, but do not
+        # necessarily, be tensors.
+        # Convert integer tensors to temporary floating-point variables to
+        # ensure exact division when computing scale_x and scale_y.
         output_width_tmp = output_width.float()
         output_height_tmp = output_height.float()
-        new_size = torch.stack([output_height, output_width])  # 将高度和宽度堆叠为张量
+
+        # Stack the output height and width into a tensor.
+        new_size = torch.stack([output_height, output_width])
     else:
-        # 如果不是张量，直接使用整数值。
+        # Use the integer values directly when they are not tensors.
         new_size = (output_height, output_width)
         output_width_tmp = output_width
         output_height_tmp = output_height
 
-    # 计算 x 和 y 方向的缩放比例
+    # Compute the scaling factors along the x- and y-axes.
     scale_x, scale_y = (
-        output_width_tmp / results.image_size[1],  # 宽度方向的缩放比例
-        output_height_tmp / results.image_size[0],  # 高度方向的缩放比例
+        output_width_tmp / results.image_size[1],   # Width scaling factor
+        output_height_tmp / results.image_size[0],  # Height scaling factor
     )
 
-    # 创建一个新的 Instances 对象，设置新的尺寸和原有字段
+    # Create a new Instances object with the new image size and existing fields.
     results = Instances(new_size, **results.get_fields())
 
-    # 获取预测框（或候选框），确保存在边界框
+    # Retrieve the predicted or proposal boxes and ensure that boxes are present.
     if results.has("pred_boxes"):
-        output_boxes = results.pred_boxes  # 使用预测的边界框
+        output_boxes = results.pred_boxes
     elif results.has("proposal_boxes"):
-        output_boxes = results.proposal_boxes  # 使用候选边界框
+        output_boxes = results.proposal_boxes
     else:
         output_boxes = None
-    assert output_boxes is not None, "Predictions must contain boxes!"  # 确保边界框存在
 
-    # 根据缩放比例调整边界框尺寸
+    assert output_boxes is not None, "Predictions must contain boxes!"
+
+    # Rescale the bounding boxes according to the output resolution.
     output_boxes.scale(scale_x, scale_y)
-    # 将边界框限制在图像边界内
+
+    # Clip the bounding boxes to the image boundaries.
     output_boxes.clip(results.image_size)
 
-    # 移除面积为零的无效边界框
+    # Remove invalid bounding boxes with zero area.
     results = results[output_boxes.nonempty()]
 
-    # 过滤与图像大小几乎相同的边界框
-    # 1. 计算输出边界框与整幅图像边界框之间的 IoU（交并比）。
-    # 2. 设置 IoU 小于指定阈值（默认为 0.95）的边界框作为有效预测框。
+    # Remove bounding boxes that nearly cover the entire image:
+    # 1. Compute the IoU between each output box and the full-image box.
+    # 2. Retain boxes whose IoU is below the specified threshold.
     image_width, image_height = results.image_size
     image_boxes = Boxes(
-        torch.tensor([[0, 0, image_width, image_height]], device=output_boxes.device)
-    )  # 创建一个表示整幅图像边界的边界框
-    ious = pairwise_iou(output_boxes, image_boxes)[:, 0]  # 计算每个输出框与图像框的 IoU
-    results = results[ious < iou_threshold]  # 只保留 IoU 小于阈值的边界框
+        torch.tensor(
+            [[0, 0, image_width, image_height]],
+            device=output_boxes.device,
+        )
+    )
 
-    # 返回处理后的实例
+    # Compute the IoU between each output box and the full-image box.
+    ious = pairwise_iou(output_boxes, image_boxes)[:, 0]
+
+    # Retain only boxes whose IoU is below the threshold.
+    results = results[ious < iou_threshold]
+
+    # Return the post-processed instances.
     return results
-
 
