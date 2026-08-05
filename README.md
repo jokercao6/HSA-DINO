@@ -6,7 +6,7 @@
 
 Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2026
 
-[[`BibTeX`](#citation)]
+[[`Paper`](https://openaccess.thecvf.com/content/CVPR2026/papers/Cao_Parameter-Efficient_Semantic_Augmentation_for_Enhancing_Open-Vocabulary_Object_Detection_CVPR_2026_paper.pdf)] [[`BibTeX`](#citation)]
 
 </div>
 
@@ -94,7 +94,7 @@ The additional target datasets can be downloaded from either of the following so
 
 Our model is initialized from the OV-DINO checkpoint pretrained on Objects365, GoldG, and CC1M. Download the required checkpoints and place them under `inits/ovdino`, or update the checkpoint paths in the evaluation scripts.
 
-- [OV-DINO initialization checkpoint](https://huggingface.co/hao9610/OV-DINO/resolve/main/ovdino_swint_ogc-coco50.2_lvismv40.1_lvis32.9.pth)
+- [OV-DINO initialization checkpoint](https://huggingface.co/hao9610/OV-DINO/resolve/main/ovdino_swint_og-coco50.6_lvismv39.4_lvis32.2.pth)
 - [HSA-DINO evaluation checkpoint](https://pan.baidu.com/s/1jhQ9Ult8pAjtPd4FtglcxA?pwd=da8d) (access code: `da8d`)
 
 ## 4. Evaluation
