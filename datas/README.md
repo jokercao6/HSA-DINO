@@ -2,10 +2,6 @@
 
 ```
 datas
-├── objects365
-│   ├── annotations
-│   ├── train
-│   └── val
 ├── coco
 │   ├── annotations
 │   ├── train2017
@@ -14,7 +10,15 @@ datas
 │   ├── annotations
 │   ├── train2017
 │   └── val2017
-├── custom
+├── ArTaxOr
+│    ├── annotations
+│    ├── train
+│    └── val
+├── DIOR
+│    ├── annotations
+│    ├── train
+│    └── val
+├── UODD
 │    ├── annotations
 │    ├── train
 │    └── val
