@@ -140,6 +140,8 @@ For python-based LazyConfig, use "path.key=value".
         default=None,
         nargs=argparse.REMAINDER,
     )
+    parser.add_argument("--router_threshold", type=float, default=1, help="Threshold value for router/ASAR")
+
     return parser
 
 

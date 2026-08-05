@@ -75,7 +75,6 @@ def window_reverse(windows, window_size, H, W):
     x = x.permute(0, 1, 3, 2, 4, 5).contiguous().view(B, H, W, -1)
     return x
 
-
 class WindowAttention(nn.Module):
     """Window based multi-head self attention (W-MSA) module with relative position bias.
     It supports both of shifted and non-shifted window.
@@ -238,6 +237,7 @@ class SwinTransformerBlock(nn.Module):
         self.H = None
         self.W = None
 
+
     def forward(self, x, mask_matrix):
         """Forward function.
         Args:
@@ -296,6 +296,7 @@ class SwinTransformerBlock(nn.Module):
 
         # FFN
         x = shortcut + self.drop_path(x)
+        
         x = x + self.drop_path(self.mlp(self.norm2(x)))
 
         return x
@@ -660,7 +661,7 @@ class SwinTransformer(Backbone):
     def size_divisibility(self):
         return self._size_divisibility
 
-    def forward(self, x):
+    def forward(self, x, use_lora=True):
         """Forward function."""
         x = self.patch_embed(x)
 
@@ -678,6 +679,12 @@ class SwinTransformer(Backbone):
         outs = {}
         for i in range(self.num_layers):
             layer = self.layers[i]
+
+            # 动态控制每一个 block 里面的 LoRA 开关
+            for blk in layer.blocks:
+                if hasattr(blk.attn.qkv, "lora"):
+                    blk.attn.qkv.use_lora = use_lora
+                    
             x_out, H, W, x, Wh, Ww = layer(x, Wh, Ww)
 
             if i in self.out_indices:

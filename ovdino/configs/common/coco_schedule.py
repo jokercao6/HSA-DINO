@@ -130,6 +130,96 @@ lr_multiplier_50ep_warmup = default_coco_scheduler(50, 40, 1e-3)
 lr_multiplier_12ep_warmup = default_coco_scheduler(12, 11, 1e-3)
 
 # warmup scheduler for ovdino on COCO fine-tuning
-lr_multiplier_120k_bs32_24ep_two_steps_warmup = multi_steps_scheduler(
-    24, [16, 22], 1000, 120000, 32, 90000
+# lr_multiplier_110k_bs16_16ep_two_steps_warmup = multi_steps_scheduler(
+#     16, [12, 14], 1000, 114000, 16, 114000
+# )
+lr_multiplier_75k_bs16_16ep_two_steps_warmup = multi_steps_scheduler(
+    16, [8, 12], 1000, 75000, 16, 75000
 )
+
+lr_multiplier_14k_bs16_16ep_two_steps_warmup_ArTaxOr = multi_steps_scheduler(
+    16, [12, 14], 1000, 14000, 16, 14000
+)
+
+
+
+lr_multiplier_14k_bs32_24ep_two_steps_warmup_ArTaxOr = multi_steps_scheduler(
+    24, [16, 20], 500, 14000, 32, 10500
+)
+
+lr_multiplier_14k_bs32_16ep_two_steps_warmup_ArTaxOr = multi_steps_scheduler(
+    16, [12, 14], 1000, 14000, 32, 7000
+)
+
+lr_multiplier_0p5k_bs16_16ep_two_steps_warmup_clipart1k = multi_steps_scheduler(
+    16, [12, 14], 100, 500, 16, 500
+)
+lr_multiplier_120k_bs32_24ep_two_steps_warmup = multi_steps_scheduler(
+    24, [16, 20], 1000, 120000, 32, 90000
+)
+
+# def multi_steps_scheduler(
+#     epochs=12,
+#     decay_epochs=[8, 11],
+#     warmup_steps=1000,
+#     samples_per_epoch=100000,
+#     batch_size=16,
+#     _total_steps=-1,
+# ):
+
+# lr_multiplier_14k_bs16_24ep_two_steps_warmup_clipart1k = multi_steps_scheduler(
+#     24, [16, 20], 100, 50, 16, 750
+# )
+
+lr_multiplier_14k_bs16_24ep_two_steps_warmup_ArTaxOr = multi_steps_scheduler(
+    24, [16, 20], 1000, 14000, 16, 21000
+)
+
+lr_multiplier_14k_bs16_24ep_two_steps_warmup_dior = multi_steps_scheduler(
+    24, [16, 20], 1000, 18500, 16, 27750
+)
+
+lr_multiplier_14k_bs16_24ep_two_steps_warmup_uodd = multi_steps_scheduler(
+    24, [16, 20], 1000, 2700, 16, 4050
+)
+
+
+
+def modified_coco_scheduler(epochs=4, decay_epochs=1, warmup_epochs=0, base_steps=5000):
+    """
+    Returns the config for a default multi-step LR scheduler such as "50epochs",
+    commonly referred to in papers, where every 1x has the total length of 1440k
+    training images (~12 COCO epochs). LR is decayed once at the end of training.
+
+    Args:
+        epochs (int): total training epochs.
+        decay_epochs (int): lr decay steps.
+        warmup_epochs (int): warmup epochs.
+
+    Returns:
+        DictConfig: configs that define the multiplier for LR during training
+    """
+    # total number of iterations assuming 16 batch size, using 1440000/16=90000
+    total_steps_16bs = epochs * base_steps
+    decay_steps = decay_epochs * base_steps
+    warmup_steps = warmup_epochs * base_steps
+    
+    if decay_steps >= total_steps_16bs:
+        scheduler = L(MultiStepParamScheduler)(
+            values=[1.0],
+            milestones=[total_steps_16bs],
+        )
+    else:
+        scheduler = L(MultiStepParamScheduler)(
+            values=[1.0, 0.1],
+            milestones=[decay_steps, total_steps_16bs],
+        )
+    return L(WarmupParamScheduler)(
+        scheduler=scheduler,
+        warmup_length=warmup_steps / total_steps_16bs,
+        warmup_method="linear",
+        warmup_factor=0.001,
+    )
+    
+
+AerialMaritimeDrone = modified_coco_scheduler(10, 4, base_steps=200)

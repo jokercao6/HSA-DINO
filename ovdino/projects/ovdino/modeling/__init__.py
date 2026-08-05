@@ -5,3 +5,4 @@ from .dino_transformer import (
 )
 from .dn_criterion import DINOCriterion
 from .ovdino import OVDINO
+from .ovdino_spbank import OVDINOspbank

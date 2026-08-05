@@ -25,18 +25,18 @@ print(f"Number of GPUs available: {num_gpus}")
 
 # 数据集配置
 DATASETS = {
-    "ArTaxOr": {
-        "root": "/data/weihao/datasets/ArTaxOr/ArTaxOr/",
+    "artaxor": {
+        "root": "/data/weihao/HSA-DINO-main/datas/ArTaxOr/",
         "train": "train/",
         "test": "test/"
     },
-    # "DIOR": {
-    #     "root": "/data/weihao/datasets/DIOR/DIOR/",
+    # "dior": {
+    #     "root": "/data/weihao/HSA-DINO-main/datas/DIOR/",
     #     "train": "train/new_train/",
     #     "test": "test/new_test/"
     # },
-    # "UODD": {
-    #     "root": "/data/weihao/datasets/UODD/UODD/",
+    # "uodd": {
+    #     "root": "/data/weihao/HSA-DINO-main/datas/UODD/",
     #     "train": "train/",
     #     "test": "test/"
     # }
@@ -290,7 +290,7 @@ for dataset_name, cfg in DATASETS.items():
     plt.title("Reconstruction Error Distribution: Test Sets Only")
     plt.legend()
     plt.grid()
-    if dataset_name in ['ArTaxOr', 'DIOR']:
+    if dataset_name in ['artaxor', 'dior']:
         plt.ylim(0, 400)
         plt.xlim(0, 0.15)
     else:
