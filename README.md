@@ -27,17 +27,17 @@ export root_dir=$(realpath ./)
 cd "$root_dir/ovdino"
 
 # 2. Optional: set CUDA_HOME if your CUDA installation is not CUDA 11.6.
-export CUDA_HOME="your_cuda11.6_path"
+export CUDA_HOME="your_cuda11.7_path"
 export PATH=$CUDA_HOME/bin:$PATH
 export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
 echo -e "CUDA version:\n$(nvcc -V)"
 
 # 3. Create and activate the conda environment.
-conda create -n ovdino python=3.9 -y
-conda activate ovdino
+conda create -n hsadino python=3.9 -y
+conda activate hsadino
 
 # 4. Install PyTorch with CUDA 11.6.
-conda install pytorch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 pytorch-cuda=11.6 -c pytorch -c nvidia -y
+pip install torch==1.13.1+cu117 torchvision==0.14.1+cu117 torchaudio==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu117
 
 # 5. Optional: install GCC 9 for compatibility.
 conda install gcc=9 gxx=9 -c conda-forge -y
@@ -47,6 +47,21 @@ python -m pip install -e detectron2-717ab9
 
 # 7. Install the project.
 pip install -e ./
+
+python -m pip install --force-reinstall --no-cache-dir numpy==1.24.4
+python -m pip install scikit-learn
+
+替换ovdino/detectron2-717ab9/detectron2/modeling/backbone/swin.py
+use ours 
+替换/swin.py
+
+/data/weihao/HSA-DINO-main/ovdino/detrex/config/configs/common/coco_schedule.py
+替换/coco_schedule.py
+
+# option
+export PYTHONWARNINGS="ignore:pkg_resources is deprecated as an API:UserWarning"
+
+
 ```
 
 ## 2. Data Preparation
@@ -95,6 +110,10 @@ Run the following scripts from the `ovdino` directory:
 ```bash
 cd "$root_dir/ovdino"
 
+# First, train the SAR module.
+python SAR/SAR_train.py
+
+# Then, fine-tune the main HSA-DINO model.
 bash scripts/splora_finetune.sh
 ```
 
